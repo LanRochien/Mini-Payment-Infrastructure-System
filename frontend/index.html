@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniFinance 可视化控制台</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f6f8fb;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,.03);
+    }
+    h1 { margin: 0 0 12px; font-size: 24px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 800px) { .row { grid-template-columns: 1fr; } }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #4b5563;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-right: 8px;
+      margin-top: 10px;
+    }
+    button.secondary { background: #374151; }
+    .hint { font-size: 13px; color: #6b7280; }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      min-height: 80px;
+    }
+    .ok { color: #047857; }
+    .err { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MiniFinance 可视化控制台</h1>
+    <p class="hint">基于后端现有 API：创建支付、查询支付、触发/查询结算、查询账户与流水。</p>
+
+    <div class="card">
+      <h2>1) 创建支付订单</h2>
+      <div class="row">
+        <div><label>订单号</label><input id="orderNo" value="PO_WEB_001" /></div>
+        <div><label>幂等键 Idempotency-Key</label><input id="idemKey" value="idem_web_001" /></div>
+        <div><label>付款账户 ID</label><input id="payerId" type="number" value="10001" /></div>
+        <div><label>收款账户 ID</label><input id="payeeId" type="number" value="20001" /></div>
+        <div><label>金额（分）</label><input id="amount" type="number" value="100" /></div>
+        <div><label>币种</label><input id="currency" value="CNY" /></div>
+      </div>
+      <button id="btnCreate">创建支付</button>
+      <button id="btnTrigger" class="secondary">触发结算</button>
+      <p id="createStatus" class="hint"></p>
+    </div>
+
+    <div class="card">
+      <h2>2) 查询与可视化</h2>
+      <div class="row">
+        <div><label>查询订单号</label><input id="queryOrderNo" value="PO_WEB_001" /></div>
+        <div><label>查询账户 ID</label><input id="queryAccountId" type="number" value="10001" /></div>
+      </div>
+      <button id="btnGetPayment">查询支付</button>
+      <button id="btnGetSettlement">查询结算</button>
+      <button id="btnGetAccount">查询账户</button>
+      <button id="btnGetFlows">查询流水</button>
+    </div>
+
+    <div class="card">
+      <h2>结果输出</h2>
+      <pre id="output">等待操作...</pre>
+    </div>
+  </div>
+
+  <script>
+    const output = document.getElementById('output');
+    const createStatus = document.getElementById('createStatus');
+
+    function print(title, status, body) {
+      output.textContent = `${title}\nHTTP ${status}\n\n${JSON.stringify(body, null, 2)}`;
+    }
+
+    async function request(title, url, options = {}) {
+      try {
+        const resp = await fetch(url, options);
+        const text = await resp.text();
+        let json;
+        try { json = JSON.parse(text); } catch { json = { raw: text }; }
+        print(title, resp.status, json);
+        return { ok: resp.ok, status: resp.status, data: json };
+      } catch (error) {
+        output.textContent = `${title}\n请求失败\n\n${error.message}`;
+        return { ok: false, status: 0, data: { error: error.message } };
+      }
+    }
+
+    document.getElementById('btnCreate').addEventListener('click', async () => {
+      const payload = {
+        order_no: document.getElementById('orderNo').value.trim(),
+        payer_account_id: Number(document.getElementById('payerId').value),
+        payee_account_id: Number(document.getElementById('payeeId').value),
+        amount: Number(document.getElementById('amount').value),
+        currency: document.getElementById('currency').value.trim()
+      };
+      const idemKey = document.getElementById('idemKey').value.trim();
+      const result = await request('创建支付', '/api/v1/payments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idemKey
+        },
+        body: JSON.stringify(payload)
+      });
+      createStatus.className = result.ok ? 'hint ok' : 'hint err';
+      createStatus.textContent = result.ok ? '创建成功，可继续触发结算或查询。' : '创建失败，请检查返回详情。';
+      document.getElementById('queryOrderNo').value = payload.order_no;
+    });
+
+    document.getElementById('btnTrigger').addEventListener('click', async () => {
+      const orderNo = document.getElementById('queryOrderNo').value.trim();
+      await request('触发结算', '/api/v1/settlements/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_no: orderNo })
+      });
+    });
+
+    document.getElementById('btnGetPayment').addEventListener('click', async () => {
+      const orderNo = document.getElementById('queryOrderNo').value.trim();
+      await request('查询支付', `/api/v1/payments/${encodeURIComponent(orderNo)}`);
+    });
+
+    document.getElementById('btnGetSettlement').addEventListener('click', async () => {
+      const orderNo = document.getElementById('queryOrderNo').value.trim();
+      await request('查询结算', `/api/v1/settlements/${encodeURIComponent(orderNo)}`);
+    });
+
+    document.getElementById('btnGetAccount').addEventListener('click', async () => {
+      const accountId = Number(document.getElementById('queryAccountId').value);
+      await request('查询账户', `/api/v1/accounts/${accountId}`);
+    });
+
+    document.getElementById('btnGetFlows').addEventListener('click', async () => {
+      const accountId = Number(document.getElementById('queryAccountId').value);
+      await request('查询流水', `/api/v1/accounts/${accountId}/flows?page=1&page_size=20`);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "accounts": {
+    "10001": {
+      "account_id": 10001,
+      "user_id": "buyer_001",
+      "account_type": 1,
+      "currency": "CNY",
+      "balance": 1000000,
+      "frozen_balance": 0,
+      "status": 1,
+      "version": 0,
+      "created_at": "2026-03-31T22:14:45.4318926+08:00",
+      "updated_at": "2026-03-31T22:14:45.4318926+08:00"
+    },
+    "20001": {
+      "account_id": 20001,
+      "user_id": "merchant_001",
+      "account_type": 2,
+      "currency": "CNY",
+      "balance": 0,
+      "frozen_balance": 0,
+      "status": 1,
+      "version": 0,
+      "created_at": "2026-03-31T22:14:45.4443754+08:00",
+      "updated_at": "2026-03-31T22:14:45.4443754+08:00"
+    }
+  },
+  "orders": {},
+  "idem_to_order": {},
+  "idem_signature": {},
+  "flows": [],
+  "tasks": {},
+  "outbox": {},
+  "next_flow_id": 1
+}
